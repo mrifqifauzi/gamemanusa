@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMK Ma'arif NU 1 Ajibarang - Skill Adventure</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #f0f4f8;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .pixel-border {
+            border: 4px solid #1a472a;
+            box-shadow: 6px 6px 0px #1a472a;
+        }
+
+        .btn-action {
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .btn-action:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px #1a472a;
+        }
+
+        .map-building {
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .map-building:hover {
+            transform: scale(1.05);
+            filter: brightness(1.1);
+        }
+
+        .character-card.selected {
+            border-color: #fbbf24;
+            background-color: #fef3c7;
+        }
+
+        .progress-bar {
+            transition: width 0.5s ease-in-out;
+        }
+
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .animate-bounce-slow {
+            animation: bounce-slow 2s infinite;
+        }
+
+        /* Loading Overlay */
+        #loading-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.9);
+            z-index: 1000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="bg-slate-100">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay">
+        <div class="animate-spin rounded-full h-12 w-12 border-t-4 border-green-600 border-solid mb-4"></div>
+        <p class="text-green-800 font-bold">Mengirim Data...</p>
+    </div>
+
+    <!-- Custom Modal Message (Replacing alerts) -->
+    <div id="custom-modal" class="hidden fixed inset-0 z-[200] bg-black bg-opacity-50 flex items-center justify-center p-6">
+        <div class="bg-white p-6 rounded-2xl w-full max-w-xs shadow-2xl text-center">
+            <p id="modal-message" class="text-gray-800 mb-6"></p>
+            <button onclick="closeModal()" class="bg-green-600 text-white px-6 py-2 rounded-xl font-bold w-full">OK</button>
+        </div>
+    </div>
+
+    <div id="game-container" class="max-w-md mx-auto min-h-screen bg-white relative overflow-hidden shadow-2xl">
+        
+        <!-- STATUS BAR -->
+        <div id="status-bar" class="hidden absolute top-0 left-0 w-full p-4 z-50 bg-green-700 text-white flex justify-between items-center shadow-md">
+            <div class="flex items-center space-x-2">
+                <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center text-green-700 font-bold text-xl shadow-inner" id="avatar-circle">?</div>
+                <div>
+                    <p class="text-[10px] uppercase font-bold opacity-80">Poin Skill</p>
+                    <p class="text-sm font-bold" id="skill-points-val">0</p>
+                </div>
+            </div>
+            <div class="text-right">
+                <p class="text-[10px] uppercase font-bold opacity-80" id="current-level-name">Calon Siswa</p>
+                <div class="w-24 h-2 bg-green-900 rounded-full mt-1">
+                    <div id="level-progress" class="h-full bg-yellow-400 rounded-full w-0 progress-bar shadow-[0_0_8px_rgba(251,191,36,0.8)]"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. Start Screen -->
+        <div id="screen-start" class="screen flex flex-col items-center justify-center h-screen p-8 text-center bg-gradient-to-b from-green-50 to-white">
+            <div class="mb-8 animate-bounce-slow">
+                <div class="bg-green-700 p-6 rounded-full shadow-xl">
+                    <i class="fas fa-graduation-cap text-6xl text-white"></i>
+                </div>
+            </div>
+            <h1 class="text-3xl font-bold text-green-800 mb-2">Skill Adventure</h1>
+            <p class="text-gray-600 mb-8 italic">SMK Ma'arif NU 1 Ajibarang</p>
+            <button onclick="showScreen('screen-onboarding')" class="bg-green-600 text-white px-8 py-4 rounded-xl font-bold text-xl w-full pixel-border btn-action">
+                MULAI PETUALANGAN
+            </button>
+            <p class="mt-6 text-[10px] text-gray-400 uppercase tracking-widest">Tunjukkan Bakatmu di MANUSA</p>
+        </div>
+
+        <!-- 2. Onboarding Screen -->
+        <div id="screen-onboarding" class="screen hidden flex flex-col p-6 h-screen overflow-y-auto">
+            <h2 class="text-2xl font-bold text-center mt-6 mb-6 text-green-800">Biodata Singkat</h2>
+            
+            <div class="mb-6">
+                <label class="text-xs font-bold text-gray-500 mb-2 uppercase block text-center">Pilih Karakter</label>
+                <div class="grid grid-cols-2 gap-4">
+                    <div onclick="selectCharacter('Siswa')" class="character-card bg-gray-50 p-4 rounded-2xl border-4 border-gray-200 flex flex-col items-center cursor-pointer transition-all" id="char-siswa">
+                        <i class="fas fa-user-tie text-5xl text-blue-600 mb-2"></i>
+                        <span class="font-bold text-blue-800 text-sm">Siswa</span>
+                    </div>
+                    <div onclick="selectCharacter('Siswi')" class="character-card bg-gray-50 p-4 rounded-2xl border-4 border-gray-200 flex flex-col items-center cursor-pointer transition-all" id="char-siswi">
+                        <i class="fas fa-user-ninja text-5xl text-pink-500 mb-2"></i>
+                        <span class="font-bold text-pink-800 text-sm">Siswi</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-4 mb-8">
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase ml-2">Nama Lengkap</label>
+                    <input type="text" id="player-name" placeholder="Siapa namamu?" class="w-full p-4 border-2 border-gray-100 rounded-xl bg-gray-50 outline-none focus:border-green-500 shadow-inner">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase ml-2">Asal Sekolah (SMP/MTs)</label>
+                    <input type="text" id="school-origin" placeholder="Dari mana asal sekolahmu?" class="w-full p-4 border-2 border-gray-100 rounded-xl bg-gray-50 outline-none focus:border-green-500 shadow-inner">
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="bg-yellow-500 text-white px-8 py-4 rounded-xl font-bold text-xl w-full pixel-border btn-action">
+                MASUK SEKOLAH
+            </button>
+        </div>
+
+        <!-- 3. Map Screen -->
+        <div id="screen-map" class="screen hidden flex flex-col h-screen pt-20">
+            <div class="p-4 bg-yellow-50 border-b border-yellow-200">
+                <p class="text-xs font-medium text-yellow-800 flex items-center">
+                    <i class="fas fa-map-marker-alt mr-2"></i> 
+                    Selesaikan misi di salah satu laboratorium!
+                </p>
+            </div>
+            <div class="flex-grow relative bg-slate-200 p-4 grid grid-cols-2 gap-4 overflow-y-auto pb-24">
+                <div onclick="openMission('RPL')" class="map-building bg-white p-4 rounded-xl shadow-md border-b-8 border-green-600 flex flex-col items-center">
+                    <i class="fas fa-code text-3xl text-green-600 mb-2"></i>
+                    <span class="text-sm font-bold">Lab RPL</span>
+                    <div id="badge-RPL" class="hidden text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full mt-1">Selesai</div>
+                </div>
+                <div onclick="openMission('TKJ')" class="map-building bg-white p-4 rounded-xl shadow-md border-b-8 border-blue-600 flex flex-col items-center">
+                    <i class="fas fa-network-wired text-3xl text-blue-600 mb-2"></i>
+                    <span class="text-sm font-bold">Lab TKJ</span>
+                    <div id="badge-TKJ" class="hidden text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full mt-1">Selesai</div>
+                </div>
+                <div onclick="openMission('TAV')" class="map-building bg-white p-4 rounded-xl shadow-md border-b-8 border-purple-600 flex flex-col items-center">
+                    <i class="fas fa-volume-up text-3xl text-purple-600 mb-2"></i>
+                    <span class="text-sm font-bold">Lab TAV</span>
+                    <div id="badge-TAV" class="hidden text-[10px] bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full mt-1">Selesai</div>
+                </div>
+                <div onclick="openMission('TEI')" class="map-building bg-white p-4 rounded-xl shadow-md border-b-8 border-orange-600 flex flex-col items-center">
+                    <i class="fas fa-microchip text-3xl text-orange-600 mb-2"></i>
+                    <span class="text-sm font-bold">Lab TEI</span>
+                    <div id="badge-TEI" class="hidden text-[10px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full mt-1">Selesai</div>
+                </div>
+                <div onclick="openMission('TKR')" class="map-building bg-white p-4 rounded-xl shadow-md border-b-8 border-red-600 flex flex-col items-center">
+                    <i class="fas fa-car text-3xl text-red-600 mb-2"></i>
+                    <span class="text-sm font-bold">Bengkel TKR</span>
+                    <div id="badge-TKR" class="hidden text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full mt-1">Selesai</div>
+                </div>
+                <div onclick="openMission('TSM')" class="map-building bg-white p-4 rounded-xl shadow-md border-b-8 border-indigo-600 flex flex-col items-center">
+                    <i class="fas fa-motorcycle text-3xl text-indigo-600 mb-2"></i>
+                    <span class="text-sm font-bold">Bengkel TSM</span>
+                    <div id="badge-TSM" class="hidden text-[10px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full mt-1">Selesai</div>
+                </div>
+                <div onclick="openMission('TAB')" class="map-building bg-white p-4 rounded-xl shadow-md border-b-8 border-yellow-600 flex flex-col items-center">
+                    <i class="fas fa-truck-monster text-3xl text-yellow-600 mb-2"></i>
+                    <span class="text-sm font-bold">Bengkel TAB</span>
+                    <div id="badge-TAB" class="hidden text-[10px] bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full mt-1">Selesai</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Mini-Game Screen -->
+        <div id="screen-game" class="screen hidden flex flex-col h-screen pt-20 p-6 bg-gray-50">
+            <div id="game-header" class="mb-4 flex justify-between items-start">
+                <div>
+                    <h3 id="game-title" class="text-lg font-bold text-green-800 leading-tight">Misi Laboratorium</h3>
+                    <div id="question-counter" class="text-[10px] font-bold bg-green-100 text-green-700 px-2 py-1 rounded mt-1 inline-block">Soal 1/5</div>
+                </div>
+                <div id="game-timer" class="font-mono font-bold text-lg text-red-600 bg-white px-3 py-1 rounded-lg border shadow-sm">00:30</div>
+            </div>
+            
+            <div id="game-area" class="flex-grow bg-white border-2 border-slate-200 rounded-3xl p-6 flex flex-col items-center justify-center relative shadow-inner">
+                <!-- Question and Options go here -->
+            </div>
+
+            <div class="mt-4 flex justify-center">
+                <button onclick="abortMission()" class="text-gray-400 font-bold text-xs"><i class="fas fa-times-circle mr-1"></i> Kembali ke Peta</button>
+            </div>
+        </div>
+
+        <!-- Correction Box -->
+        <div id="dialog-correction" class="hidden absolute inset-0 z-[110] bg-black bg-opacity-70 flex items-center justify-center p-6 text-center">
+            <div class="bg-white p-8 rounded-3xl w-full max-w-xs shadow-2xl">
+                <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-times text-3xl"></i>
+                </div>
+                <h4 class="text-xl font-bold mb-2 text-red-600">Jawabannya Salah</h4>
+                <div class="bg-gray-50 p-4 rounded-xl mb-6">
+                    <p class="text-[10px] uppercase text-gray-400 font-bold">Jawaban Yang Benar:</p>
+                    <p id="correct-answer-text" class="text-sm font-bold text-green-700"></p>
+                </div>
+                <button onclick="closeCorrection()" class="bg-blue-600 text-white py-3 px-6 rounded-xl font-bold w-full">SAYA MENGERTI</button>
+            </div>
+        </div>
+
+        <!-- 5. Success Dialog -->
+        <div id="dialog-success" class="hidden absolute inset-0 z-[100] bg-black bg-opacity-80 backdrop-blur-sm flex items-center justify-center p-6 text-center">
+            <div class="bg-white p-8 rounded-3xl w-full max-w-xs shadow-2xl">
+                <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-green-50">
+                    <i class="fas fa-star text-3xl"></i>
+                </div>
+                <h4 class="text-xl font-bold mb-2">MISI SELESAI!</h4>
+                <p id="fact-text" class="text-xs text-gray-600 mb-6 italic leading-relaxed"></p>
+                <button onclick="closeSuccessDialog()" class="bg-green-600 text-white py-4 px-6 rounded-xl font-bold w-full shadow-lg">LANJUTKAN</button>
+            </div>
+        </div>
+
+        <!-- 6. Aspiration Screen -->
+        <div id="screen-reward" class="screen hidden flex flex-col items-center justify-center h-screen p-6 text-center bg-green-50 overflow-y-auto">
+            <i class="fas fa-lightbulb text-7xl text-yellow-500 mb-4 animate-bounce"></i>
+            <h2 class="text-2xl font-bold text-green-900 mb-2 uppercase tracking-tighter">Wujudkan Cita-citamu!</h2>
+            <p class="text-sm text-gray-600 mb-6">Kamu telah membuktikan kemampuanmu di <span class="font-bold" id="last-major">...</span>.</p>
+            
+            <div class="bg-white p-6 rounded-3xl shadow-xl w-full mb-6 text-left">
+                <label class="block text-xs font-bold text-gray-500 mb-3 uppercase tracking-widest">Apa cita-cita atau harapanmu jika sekolah di MANUSA nanti?</label>
+                <textarea id="aspiration-input" rows="4" class="w-full p-4 border-2 border-gray-50 rounded-2xl bg-gray-50 outline-none focus:border-green-500 text-sm italic shadow-inner" placeholder="Contoh: Ingin jadi Programmer ahli atau Mekanik Handal..."></textarea>
+            </div>
+
+            <button onclick="submitAspiration()" class="bg-green-600 text-white p-4 rounded-xl font-bold w-full shadow-lg btn-action text-lg uppercase tracking-widest">KIRIM HARAPAN</button>
+        </div>
+
+        <!-- 7. Thank You Screen -->
+        <div id="screen-thanks" class="screen hidden flex flex-col items-center justify-center h-screen p-8 text-center bg-white">
+            <div class="w-24 h-24 bg-green-600 text-white rounded-full flex items-center justify-center mb-6 shadow-2xl animate-pulse">
+                <i class="fas fa-heart text-5xl"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Terima Kasih, <br><span id="thanks-name" class="text-green-600">Pemain</span>!</h2>
+            <p class="text-[10px] font-bold text-gray-400 mb-6 uppercase tracking-widest">Asal Sekolah: <span id="thanks-school">...</span></p>
+            
+            <p class="text-gray-600 mb-8 leading-relaxed text-sm">
+                Harapanmu telah kami simpan. Saatnya mendaftar dan jadilah bagian dari keluarga besar MANUSA!
+            </p>
+            
+            <div class="p-6 bg-yellow-50 border-2 border-yellow-100 rounded-3xl mb-8 w-full">
+                <p class="text-xs font-medium text-yellow-800 mb-4 italic">Klik link di bawah jika tidak otomatis berpindah:</p>
+                <a id="spmb-link" href="https://spmb.smkmaarifnu1ajibarang.sch.id" target="_blank" class="bg-green-700 text-white px-6 py-4 rounded-xl font-bold block shadow-lg hover:bg-green-800 transition-colors uppercase tracking-widest">
+                    DAFTAR SEKARANG
+                </a>
+            </div>
+
+            <p class="text-[10px] text-gray-400">Mengarahkan ke portal PPDB dalam <span id="countdown">10</span> detik...</p>
+        </div>
+
+    </div>
+
+    <script>
+        /** * PENTING: Masukkan URL Google Apps Script Anda di sini setelah deploy.
+         * Jika kosong, data hanya akan dicetak di console.
+         */
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz4Fedzh8TjiHbJDi_wqPqrAtOEgGCLsk0_c6y1chaN312kUVsJD8lMG8BvntIYca6L/exec"; 
+
+        const state = {
+            playerName: '',
+            schoolOrigin: '',
+            avatar: '',
+            skillPoints: 0,
+            completedMissions: [],
+            currentMission: null,
+            currentQuestionIdx: 0,
+            timer: null,
+            timeLeft: 30,
+            aspiration: ''
+        };
+
+        const facts = {
+            RPL: "MANUSA adalah Pusat Keunggulan RPL. Fasilitas lab standar industri!",
+            TKJ: "Siswa TKJ dibekali keahlian Fiber Optic dan Jaringan Mikrotik.",
+            TAV: "Jurusan TAV memiliki studio Podcast dan Video Editing modern.",
+            TEI: "Lulusan TEI kami banyak terserap di perusahaan manufaktur ternama.",
+            TKR: "Bengkel TKR resmi bekerja sama dengan PT Astra Internasional.",
+            TSM: "Praktek service menggunakan motor-motor keluaran terbaru.",
+            TAB: "Satu-satunya jurusan Alat Berat di wilayah ini dengan peluang kerja tinggi."
+        };
+
+        const missions = {
+            RPL: [
+                { q: "Apa singkatan dari RPL?", o: ["Rekayasa Perangkat Lunak", "Rencana Perangkat Luar", "Rancangan Program Luas"], a: 0 },
+                { q: "Tag HTML manakah yang benar untuk membuat paragraf?", o: ["<p>", "<br>", "<link>"], a: 0 },
+                { q: "Yang merupakan perangkat lunak (Software) adalah?", o: ["Mouse", "Windows 10", "Keyboard"], a: 1 },
+                { q: "Apa itu Bug dalam pemrograman?", o: ["Nama Hewan", "Kesalahan Sistem/Error", "Kabel Putus"], a: 1 },
+                { q: "Bahasa pemrograman untuk membuat tampilan web?", o: ["CSS", "C++", "Assembler"], a: 0 }
+            ],
+            TKJ: [
+                { q: "Apa kepanjangan dari TKJ?", o: ["Teknik Komputer Jaringan", "Teknik Kabel Jauh", "Teknik Komunikasi Jelas"], a: 0 },
+                { q: "Perangkat pengirim sinyal internet WiFi disebut?", o: ["Router", "Printer", "Monitor"], a: 0 },
+                { q: "Konektor kabel LAN yang standar digunakan?", o: ["RJ45", "USB", "HDMI"], a: 0 },
+                { q: "Alat untuk memasang konektor RJ45 ke kabel LAN?", o: ["Tang Crimping", "Obeng", "Solder"], a: 0 },
+                { q: "Satuan kecepatan akses internet?", o: ["Mbps", "Kg", "Celcius"], a: 0 }
+            ],
+            TAV: [
+                { q: "Apa singkatan dari TAV?", o: ["Teknik Audio Video", "Teknik Arus Voltase", "Teknik Alat Visual"], a: 0 },
+                { q: "Satuan untuk hambatan listrik?", o: ["Ohm", "Watt", "Volt"], a: 0 },
+                { q: "Alat untuk menyambung komponen elektronika?", o: ["Solder", "Tang", "Lem"], a: 0 },
+                { q: "Komponen yang berfungsi sebagai penyimpan muatan?", o: ["Kapasitor", "Resistor", "Lampu"], a: 0 },
+                { q: "Warna kabel Positif (+) pada umumnya?", o: ["Merah", "Hitam", "Hijau"], a: 0 }
+            ],
+            TEI: [
+                { q: "Singkatan dari TEI?", o: ["Teknik Elektronika Industri", "Teknik Energi Inti", "Teknik Elektro Instrumen"], a: 0 },
+                { q: "Sebutkan otak dari sistem otomasi/robot?", o: ["Microcontroller", "Baterai", "Roda"], a: 0 },
+                { q: "Sensor yang peka terhadap cahaya?", o: ["LDR", "LED", "LCD"], a: 0 },
+                { q: "Alat untuk mengukur Tegangan, Arus, dan Hambatan?", o: ["Multimeter", "Termometer", "Meteran"], a: 0 },
+                { q: "Gerbang logika dasar?", o: ["AND", "YES", "MAYBE"], a: 0 }
+            ],
+            TKR: [
+                { q: "Singkatan dari TKR?", o: ["Teknik Kendaraan Ringan", "Teknik Kapal Raya", "Teknik Kereta Rakyat"], a: 0 },
+                { q: "Cairan yang berfungsi melumasi mesin?", o: ["Oli", "Air Radiator", "Minyak Rem"], a: 0 },
+                { q: "Alat untuk mengangkat mobil saat ganti ban?", o: ["Dongkrak", "Kunci Inggris", "Palu"], a: 0 },
+                { q: "Siklus pembakaran mesin mobil pada umumnya?", o: ["4 Tak", "2 Tak", "Listrik"], a: 0 },
+                { q: "Fungsi Aki (Battery) pada kendaraan?", o: ["Sumber Listrik", "Filter Udara", "Knalpot"], a: 0 }
+            ],
+            TSM: [
+                { q: "Singkatan dari TSM?", o: ["Teknik Sepeda Motor", "Teknik Sayap Motor", "Teknik Service Murah"], a: 0 },
+                { q: "Alat pemantik api di ruang bakar mesin motor?", o: ["Busi", "Lampu", "Klakson"], a: 0 },
+                { q: "Sistem bahan bakar motor modern saat ini?", o: ["Injeksi", "Karburator", "Uap"], a: 0 },
+                { q: "Komponen untuk mengerem roda?", o: ["Kampas Rem", "Ban Luar", "Velg"], a: 0 },
+                { q: "Kapan oli mesin motor sebaiknya diganti?", o: ["Tiap 2000-3000 KM", "Tiap Tahun", "Tunggu Mesin Rusak"], a: 0 }
+            ],
+            TAB: [
+                { q: "Singkatan dari TAB?", o: ["Teknik Alat Berat", "Teknik Angkut Barang", "Teknik Alat Bantu"], a: 0 },
+                { q: "Mesin pengeruk tanah skala besar disebut?", o: ["Excavator", "Truk", "Sepeda"], a: 0 },
+                { q: "Sistem pengerak utama lengan excavator?", o: ["Hidrolik", "Listrik", "Tali Tambang"], a: 0 },
+                { q: "Pelindung kepala wajib di area proyek?", o: ["Helm Safety", "Topi", "Payung"], a: 0 },
+                { q: "Komponen roda excavator untuk medan berlumpur?", o: ["Crawler/Rantai", "Ban Karet", "Kayu"], a: 0 }
+            ]
+        };
+
+        // UI Helpers
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            document.getElementById('status-bar').style.display = (id === 'screen-map' || id === 'screen-game') ? 'flex' : 'none';
+        }
+
+        function showModal(msg) {
+            document.getElementById('modal-message').innerText = msg;
+            document.getElementById('custom-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('custom-modal').classList.add('hidden');
+        }
+
+        function selectCharacter(c) {
+            state.avatar = c;
+            document.querySelectorAll('.character-card').forEach(card => card.classList.remove('selected'));
+            document.getElementById(`char-${c.toLowerCase()}`).classList.add('selected');
+        }
+
+        function startGame() {
+            const name = document.getElementById('player-name').value;
+            const school = document.getElementById('school-origin').value;
+            if (!name || !school || !state.avatar) return showModal("Lengkapi data namamu, asal sekolah, dan karakter!");
+            state.playerName = name;
+            state.schoolOrigin = school;
+            document.getElementById('avatar-circle').innerText = state.avatar === 'Siswa' ? '👦' : '👧';
+            showScreen('screen-map');
+        }
+
+        function openMission(major) {
+            if (state.completedMissions.includes(major)) return;
+            state.currentMission = major;
+            state.currentQuestionIdx = 0;
+            showScreen('screen-game');
+            renderQuestion();
+            startTimer();
+        }
+
+        function startTimer() {
+            state.timeLeft = 30;
+            clearInterval(state.timer);
+            state.timer = setInterval(() => {
+                state.timeLeft--;
+                document.getElementById('game-timer').innerText = `00:${state.timeLeft.toString().padStart(2, '0')}`;
+                if (state.timeLeft <= 0) {
+                    clearInterval(state.timer);
+                    showModal("Waktu habis! Ayo coba lagi.");
+                    showScreen('screen-map');
+                }
+            }, 1000);
+        }
+
+        function renderQuestion() {
+            const qData = missions[state.currentMission][state.currentQuestionIdx];
+            const area = document.getElementById('game-area');
+            document.getElementById('game-title').innerText = `Uji Kompetensi ${state.currentMission}`;
+            document.getElementById('question-counter').innerText = `Soal ${state.currentQuestionIdx + 1}/5`;
+            
+            area.innerHTML = `
+                <p class="text-md font-bold text-center text-gray-800 mb-6 px-2 leading-relaxed">${qData.q}</p>
+                <div class="grid gap-3 w-full">
+                    ${qData.o.map((opt, i) => `
+                        <button onclick="checkAnswer(${i})" class="p-4 bg-white border-2 border-gray-100 rounded-2xl text-sm font-semibold hover:border-green-500 hover:bg-green-50 transition-all text-left shadow-sm active:scale-95">
+                            ${opt}
+                        </button>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function checkAnswer(idx) {
+            const qData = missions[state.currentMission][state.currentQuestionIdx];
+            const correctIdx = qData.a;
+            
+            if (idx === correctIdx) {
+                state.skillPoints += 20;
+                state.currentQuestionIdx++;
+                if (state.currentQuestionIdx >= 5) {
+                    completeMission();
+                } else {
+                    renderQuestion();
+                }
+            } else {
+                document.getElementById('correct-answer-text').innerText = qData.o[correctIdx];
+                document.getElementById('dialog-correction').classList.remove('hidden');
+            }
+            document.getElementById('skill-points-val').innerText = state.skillPoints;
+        }
+
+        function closeCorrection() {
+            document.getElementById('dialog-correction').classList.add('hidden');
+            state.currentQuestionIdx++;
+            if (state.currentQuestionIdx >= 5) {
+                completeMission();
+            } else {
+                renderQuestion();
+            }
+        }
+
+        function completeMission() {
+            clearInterval(state.timer);
+            state.completedMissions.push(state.currentMission);
+            document.getElementById(`badge-${state.currentMission}`).classList.remove('hidden');
+            document.getElementById('fact-text').innerText = facts[state.currentMission];
+            document.getElementById('dialog-success').classList.remove('hidden');
+            updateProgress();
+        }
+
+        function updateProgress() {
+            const p = (state.completedMissions.length / 1) * 100;
+            document.getElementById('level-progress').style.width = Math.min(p, 100) + '%';
+        }
+
+        function closeSuccessDialog() {
+            document.getElementById('dialog-success').classList.add('hidden');
+            document.getElementById('last-major').innerText = "Jurusan " + state.currentMission;
+            showScreen('screen-reward');
+        }
+
+        function abortMission() {
+            clearInterval(state.timer);
+            showScreen('screen-map');
+        }
+
+        /**
+         * FUNGSI INTEGRASI GOOGLE SHEETS
+         */
+        async function submitAspiration() {
+            const asp = document.getElementById('aspiration-input').value;
+            if (!asp) return showModal("Silakan isi cita-citamu dulu!");
+            state.aspiration = asp;
+            
+            // Tampilkan loading
+            document.getElementById('loading-overlay').style.display = 'flex';
+
+            const payload = {
+                nama: state.playerName,
+                asalSekolah: state.schoolOrigin,
+                harapan: state.aspiration,
+                poin: state.skillPoints,
+                jurusanTerakhir: state.currentMission,
+                tanggal: new Date().toLocaleString('id-ID')
+            };
+
+            // Kirim data ke Google Sheets via Apps Script
+            if ("https://script.google.com/macros/s/AKfycbz4Fedzh8TjiHbJDi_wqPqrAtOEgGCLsk0_c6y1chaN312kUVsJD8lMG8BvntIYca6L/exec") {
+                try {
+                    await fetch("https://script.google.com/macros/s/AKfycbz4Fedzh8TjiHbJDi_wqPqrAtOEgGCLsk0_c6y1chaN312kUVsJD8lMG8BvntIYca6L/exec", {
+                        method: 'POST',
+                        mode: 'no-cors', 
+                        cache: 'no-cache',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                } catch (error) {
+                    console.error("Gagal mengirim data:", error);
+                }
+            } else {
+                console.log("GOOGLE_SCRIPT_URL belum diisi. Data:", payload);
+            }
+
+            // Selesaikan flow
+            document.getElementById('loading-overlay').style.display = 'none';
+            document.getElementById('thanks-name').innerText = state.playerName;
+            document.getElementById('thanks-school').innerText = state.schoolOrigin;
+            showScreen('screen-thanks');
+            
+            // Auto-redirect countdown
+            let seconds = 10;
+            const countdownTimer = setInterval(() => {
+                seconds--;
+                document.getElementById('countdown').innerText = seconds;
+                if (seconds <= 0) {
+                    clearInterval(countdownTimer);
+                    window.location.href = "https://spmb.smkmaarifnu1ajibarang.sch.id";
+                }
+            }, 1000);
+        }
+
+        window.onload = () => showScreen('screen-start');
+    </script>
+</body>
+</html>
